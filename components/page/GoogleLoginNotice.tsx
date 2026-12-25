@@ -2,7 +2,7 @@ import { Pressable, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useValue } from '@legendapp/state/react'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
-import { SIGN_IN_FAQ_URL } from '@/lib/help'
+import { FAQ_URL } from '@/lib/help'
 import { useTwColor } from '@/lib/theme'
 import { ui$ } from '@/states/ui'
 import { NouText } from '../NouText'
@@ -53,7 +53,7 @@ function GoogleLoginBanner() {
         <NouButton size="1" onPress={() => ui$.cookieModalOpen.set(true)}>
           {t('settings.injectCookieAction')}
         </NouButton>
-        <NouLink href={SIGN_IN_FAQ_URL} className="text-sm text-blue-600 dark:text-blue-400 underline">
+        <NouLink href={FAQ_URL} className="text-sm text-blue-600 dark:text-blue-400 underline">
           {t('settings.cookieFaq')}
         </NouLink>
       </View>

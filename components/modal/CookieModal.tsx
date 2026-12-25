@@ -12,7 +12,7 @@ import { showToast } from '@/lib/toast'
 import { isWeb } from '@/lib/utils'
 import { getDocumentAsync } from 'expo-document-picker'
 import { mainClient } from '@/lib/main-client'
-import { SIGN_IN_FAQ_URL } from '@/lib/help'
+import { FAQ_URL } from '@/lib/help'
 import { NouLink } from '../link/NouLink'
 import { settings$ } from '@/states/settings'
 import { isPlayerForeground, isSplitWatchEnabled } from '@/lib/split-view'
@@ -154,7 +154,7 @@ export const CookieModal = () => {
       <View className="p-6">
         <NouText className="text-xl font-semibold mb-3">{t('settings.injectCookieTitle')}</NouText>
         <NouText className="text-sm leading-5 text-zinc-600 dark:text-zinc-400">{t('settings.injectCookieHint')}</NouText>
-        <NouLink href={SIGN_IN_FAQ_URL} className="mt-2 mb-5 self-start text-sm text-indigo-600 dark:text-indigo-400 underline">
+        <NouLink href={FAQ_URL} className="mt-2 mb-5 self-start text-sm text-indigo-600 dark:text-indigo-400 underline">
           {t('settings.cookieFaq')}
         </NouLink>
         <TextInput
