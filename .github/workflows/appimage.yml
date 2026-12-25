@@ -1,0 +1,51 @@
+name: Build wdTube AppImage
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, main]
+    paths:
+      - 'desktop/**'
+      - 'app/**'
+      - 'components/**'
+      - 'content/**'
+      - 'lib/**'
+      - 'states/**'
+      - 'package.json'
+      - '.github/workflows/appimage.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - name: Adaptar identidad wdTube
+        run: |
+          sed -i 's/"name": "noutube-desktop"/"name": "wdtube-desktop"/; s/"productName": "NouTube"/"productName": "wdTube"/; s/"version": "[^"]*"/"version": "1.0.0"/' desktop/package.json
+          sed -i 's/appId: jp.nonbili.noutube/appId: jp.nonbili.wdtube/; s/productName: NouTube/productName: wdTube/; s/executableName: noutube/executableName: wdtube/g; s/name: NouTube/name: wdTube/; s/- noutube/- wdtube/' desktop/electron-builder.yml
+          sed -i '/^publish:/,$d' desktop/electron-builder.yml
+      - name: Instalar dependencias
+        run: bun install --frozen-lockfile
+      - name: Compilar AppImage
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          bunx electron-vite build
+          bunx electron-builder --linux AppImage --publish never
+          ls -lh dist/*.AppImage
+      - name: Publicar en Release v1.0.0
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: wdTube 1.0.0
+          files: desktop/dist/*.AppImage
+          fail_on_unmatched_files: true
+          overwrite_files: true
