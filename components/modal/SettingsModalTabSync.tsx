@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { TextInput, View, useColorScheme } from 'react-native'
 import { NouText } from '../NouText'
 import { NouButton } from '../button/NouButton'
-import { loadWebDav, exportToWebDav, importFromWebDav, type WebDavConfig } from '@/lib/webdav-sync'
+import { loadWebDav, exportToWebDav, importFromWebDav, testWebDav, acceptWebDav, syncWebDav, type WebDavConfig } from '@/lib/webdav-sync'
 
 export const SettingsModalTabSync = () => {
   const dark = useColorScheme() !== 'light'
@@ -24,7 +24,7 @@ export const SettingsModalTabSync = () => {
         <View className="overflow-hidden rounded-[24px] bg-white dark:bg-zinc-900 px-5 py-5 gap-3">
           <NouText className="text-lg font-semibold">Tu cuenta WebDAV</NouText>
           <NouText className="text-sm leading-6 text-zinc-600 dark:text-zinc-400">
-            Sin cuenta de NouTube: la configuración se guarda en tu servidor WebDAV (http o https) como wdtube-config.json y el resto de tus clientes pueden importarla.
+            Sin cuenta de NouTube: al aceptar se sincroniza todo lo que sincronizaba el servicio del desarrollador (marcadores, carpetas, ajustes y estilos de usuario, además de feeds y lista de bloqueo) con tu servidor WebDAV (http o https) en wdtube-config.json.
           </NouText>
           <TextInput className={inputCls} placeholder="URL WebDAV (http://… o https://…)" placeholderTextColor={ph}
             autoCapitalize="none" autoCorrect={false} keyboardType="url" value={cfg.url}
@@ -35,7 +35,16 @@ export const SettingsModalTabSync = () => {
           <TextInput className={inputCls} placeholder="Contraseña" placeholderTextColor={ph}
             secureTextEntry value={cfg.password}
             onChangeText={(password) => setCfg({ ...cfg, password })} />
-          <NouButton loading={busy} disabled={busy || !cfg.url} onPress={() => void run(exportToWebDav, 'Configuración exportada a tu WebDAV.')}>
+          <NouButton variant="outline" loading={busy} disabled={busy || !cfg.url} onPress={() => void run(testWebDav, 'Conexión WebDAV correcta.')}>
+            Probar
+          </NouButton>
+          <NouButton loading={busy} disabled={busy || !cfg.url} onPress={() => void run(acceptWebDav, 'WebDAV aceptado: todo sincronizado.')}>
+            Aceptar
+          </NouButton>
+          <NouButton variant="outline" loading={busy} disabled={busy || !cfg.url} onPress={() => void run(syncWebDav, 'Sincronización completada.')}>
+            Sincronizar
+          </NouButton>
+          <NouButton variant="outline" loading={busy} disabled={busy || !cfg.url} onPress={() => void run(exportToWebDav, 'Configuración exportada a tu WebDAV.')}>
             Exportar configuración
           </NouButton>
           <NouButton variant="outline" loading={busy} disabled={busy || !cfg.url} onPress={() => void run(importFromWebDav, 'Configuración importada desde tu WebDAV.')}>

@@ -22,6 +22,7 @@ import { WebviewContainer } from './webview-container'
 import { PageLoadError } from './PageLoadError'
 import { ObservableHint } from '@legendapp/state'
 import { mainClient } from '@/lib/main-client'
+import { loadWebDav, syncWebDav } from '@/lib/webdav-sync'
 import { taskbarControls } from '@/lib/taskbar-controls'
 import { onDownloadProgress } from '@/lib/download-progress'
 import { describeDownloadError } from '@/lib/download-error'
@@ -568,6 +569,11 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
         .catch(() => undefined)
         .then(() => setBlocklistSynced(true))
     }
+
+    // WebDAV sync on start, if the user accepted a WebDAV account
+    void loadWebDav()
+      .then((cfg) => (cfg.url ? syncWebDav(cfg) : undefined))
+      .catch(() => undefined)
 
     // Background yt-dlp update every 2 weeks
     const TWO_WEEKS = 14 * 24 * 60 * 60 * 1000
