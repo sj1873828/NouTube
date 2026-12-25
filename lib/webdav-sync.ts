@@ -6,6 +6,8 @@ import { feeds$ } from '@/states/feeds'
 
 export interface WebDavConfig { url: string; username: string; password: string }
 const KEY = 'wdtube-webdav'
+const LAST_SYNC_KEY = 'wdtube-webdav-last-sync'
+export const loadLastSync = async (): Promise<string> => (await AsyncStorage.getItem(LAST_SYNC_KEY)) || ''
 export const loadWebDav = async (): Promise<WebDavConfig> => {
   try { return { url: '', username: '', password: '', ...JSON.parse((await AsyncStorage.getItem(KEY)) || '{}') } }
   catch { return { url: '', username: '', password: '' } }
@@ -92,6 +94,7 @@ export const syncWebDav = async (c?: WebDavConfig) => {
   }
   const put = await fetch(target(cfg.url), { method: 'PUT', headers: headers(cfg), body: exportConfigJson() })
   if (!put.ok) throw new Error(`WebDAV: HTTP ${put.status}`)
+  await AsyncStorage.setItem(LAST_SYNC_KEY, new Date().toISOString())
 }
 export const acceptWebDav = async (c: WebDavConfig) => {
   await testWebDav(c)

@@ -2,19 +2,23 @@ import { useEffect, useState } from 'react'
 import { TextInput, View, useColorScheme } from 'react-native'
 import { NouText } from '../NouText'
 import { NouButton } from '../button/NouButton'
-import { loadWebDav, testWebDav, acceptWebDav, syncWebDav, type WebDavConfig } from '@/lib/webdav-sync'
+import { loadWebDav, loadLastSync, testWebDav, acceptWebDav, syncWebDav, type WebDavConfig } from '@/lib/webdav-sync'
 
 export const SettingsModalTabSync = () => {
   const dark = useColorScheme() !== 'light'
   const [cfg, setCfg] = useState<WebDavConfig>({ url: '', username: '', password: '' })
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
-  useEffect(() => { void loadWebDav().then(setCfg) }, [])
+  const [lastSync, setLastSync] = useState('')
+  useEffect(() => { void loadWebDav().then(setCfg); void loadLastSync().then(setLastSync) }, [])
   const run = async (fn: (c: WebDavConfig) => Promise<void>, ok: string) => {
     setBusy(true); setMsg('')
-    try { await fn(cfg); setMsg(ok) } catch (e) { setMsg(e instanceof Error ? e.message : String(e)) }
+    try { await fn(cfg); setMsg(ok); setLastSync(await loadLastSync()) } catch (e) { setMsg(e instanceof Error ? e.message : String(e)) }
     finally { setBusy(false) }
   }
+  const lastSyncText = lastSync
+    ? new Intl.DateTimeFormat('es-ES', { dateStyle: 'full', timeStyle: 'medium' }).format(new Date(lastSync))
+    : 'todavía no se ha sincronizado'
   const inputCls = 'rounded-2xl border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-950 px-4 py-3 text-zinc-900 dark:text-zinc-100'
   const ph = dark ? '#71717a' : '#a1a1aa'
   return (
@@ -44,6 +48,9 @@ export const SettingsModalTabSync = () => {
           <NouButton variant="outline" loading={busy} disabled={busy || !cfg.url} onPress={() => void run(syncWebDav, 'Sincronización completada.')}>
             Sincronizar
           </NouButton>
+          <NouText className="text-center text-sm text-zinc-600 dark:text-zinc-400">
+            Última sincronización: {lastSyncText}
+          </NouText>
           {!!msg && <NouText className="text-sm text-zinc-600 dark:text-zinc-400">{msg}</NouText>}
         </View>
       </View>

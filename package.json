@@ -19,7 +19,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test:sync:local": "bun scripts/test-sync-local.ts"
+    "test:sync:local": "bun scripts/test-sync-local.ts",
+    "postinstall": "python3 scripts/wdtube-logo.py"
   },
   "dependencies": {
     "@expo/ui": "~58.0.27",
