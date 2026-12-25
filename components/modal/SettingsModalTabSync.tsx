@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { TextInput, View, useColorScheme } from 'react-native'
 import { NouText } from '../NouText'
 import { NouButton } from '../button/NouButton'
-import { loadWebDav, exportToWebDav, importFromWebDav, testWebDav, acceptWebDav, syncWebDav, type WebDavConfig } from '@/lib/webdav-sync'
+import { loadWebDav, testWebDav, acceptWebDav, syncWebDav, type WebDavConfig } from '@/lib/webdav-sync'
 
 export const SettingsModalTabSync = () => {
   const dark = useColorScheme() !== 'light'
@@ -43,12 +43,6 @@ export const SettingsModalTabSync = () => {
           </NouButton>
           <NouButton variant="outline" loading={busy} disabled={busy || !cfg.url} onPress={() => void run(syncWebDav, 'Sincronización completada.')}>
             Sincronizar
-          </NouButton>
-          <NouButton variant="outline" loading={busy} disabled={busy || !cfg.url} onPress={() => void run(exportToWebDav, 'Configuración exportada a tu WebDAV.')}>
-            Exportar configuración
-          </NouButton>
-          <NouButton variant="outline" loading={busy} disabled={busy || !cfg.url} onPress={() => void run(importFromWebDav, 'Configuración importada desde tu WebDAV.')}>
-            Importar configuración
           </NouButton>
           {!!msg && <NouText className="text-sm text-zinc-600 dark:text-zinc-400">{msg}</NouText>}
         </View>
