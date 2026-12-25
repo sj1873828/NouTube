@@ -4,6 +4,7 @@ import { ObservablePersistMMKV } from '@legendapp/state/persist-plugins/mmkv'
 import { isWeb } from '@/lib/utils'
 import { normalizeI18nLanguage, type SupportedI18nLanguage } from '@/lib/i18n'
 import type { DownloadPreset } from '@/lib/download-format'
+import { sanitizeCustomServices, type CustomService } from '@/lib/custom-services'
 import {
   defaultToolbarButtonOrder,
   sanitizeToolbarButtonOrder,
@@ -15,6 +16,7 @@ import {
 export interface SettingsSnapshot {
   language: SupportedI18nLanguage | null
   home: 'yt' | 'yt-music'
+  customServices: CustomService[]
 
   autoHideHeader: boolean
   autoHideSidebar: boolean
@@ -122,6 +124,7 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
     return data
   }
   data.language = normalizeI18nLanguage(data.language)
+  data.customServices = sanitizeCustomServices(data.customServices)
   if (typeof data.forceLandscape !== 'boolean') {
     data.forceLandscape = false
   }
@@ -260,6 +263,7 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
 export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings$.get()): SettingsSnapshot => ({
   language: normalizeI18nLanguage(value?.language),
   home: value?.home === 'yt-music' ? 'yt-music' : 'yt',
+  customServices: sanitizeCustomServices(value?.customServices),
 
   autoHideHeader: Boolean(value?.autoHideHeader),
   autoHideSidebar: Boolean(value?.autoHideSidebar),
@@ -347,6 +351,7 @@ export const settings$ = observable<Store>({
     settings$.language.set(normalizeI18nLanguage(language))
   },
   home: 'yt',
+  customServices: [],
   isYTMusic: (): boolean => settings$.home.get() === 'yt-music',
 
   autoHideHeader: false,

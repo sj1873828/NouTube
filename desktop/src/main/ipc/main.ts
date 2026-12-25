@@ -1,4 +1,5 @@
 import { setInterceptionBlockAds, setInterceptionBlocklist, toggleInterception } from 'main/lib/intercept.js'
+import { setCustomServiceHosts } from 'main/lib/custom-services.js'
 import { openLoginWindow } from 'main/lib/login-window.js'
 import { canEmbedOpusThumbnail, ensureYtDlp, updateYtDlp } from 'main/lib/ytdlp.js'
 import { checkForUpdate, isUpdateSupported, quitAndInstall } from 'main/lib/auto-update.js'
@@ -46,6 +47,7 @@ const interfaces = {
   toggleInterception,
   setBlocklist: setInterceptionBlocklist,
   setBlockAds: setInterceptionBlockAds,
+  setCustomServiceHosts,
   openLoginWindow,
   updateYtDlp,
   isUpdateSupported: () => isUpdateSupported,

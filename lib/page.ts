@@ -35,7 +35,7 @@ export function getThumbnail(url: string) {
 export function openSharedUrl(url: string, options: { newTab?: boolean } = {}) {
   try {
     const fixed = fixSharingUrl(url)
-    if (isSupportedUrl(fixed)) {
+    if (isSupportedUrl(fixed, [], settings$.customServices.get())) {
       updateUrl(expandShortUrl(normalizeSupportedUrl(fixed)), options)
     }
   } catch (error) {

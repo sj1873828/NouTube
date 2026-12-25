@@ -16,8 +16,13 @@ export function normalizeUrl(url: string) {
       return watch.href
     }
   }
-  if (!['m.youtube.com', 'music.youtube.com'].includes(newURL.host)) {
+  const isYouTube = newURL.host === 'youtube.com' || newURL.host.endsWith('.youtube.com')
+  if (isYouTube && !['m.youtube.com', 'music.youtube.com'].includes(newURL.host)) {
     newURL.host = 'm.youtube.com'
+  }
+  if (!isYouTube) {
+    // Servicios propios (Twitch, etc.): la URL se guarda tal cual.
+    return newURL.href
   }
   newURL.searchParams.delete('app')
   // Tracking params are noise on a stored url and differ every visit.
@@ -71,6 +76,12 @@ export function getBookmarkKey(url: string) {
     parsed = new URL(url)
   } catch {
     return url
+  }
+  if (!(parsed.host === 'youtube.com' || parsed.host.endsWith('.youtube.com') || parsed.host === 'youtu.be')) {
+    parsed.searchParams.delete('app')
+    parsed.searchParams.delete('pp')
+    parsed.searchParams.delete('si')
+    return parsed.href
   }
   const host = parsed.host === 'music.youtube.com' ? 'music.youtube.com' : 'm.youtube.com'
   const segments = parsed.pathname.split('/').filter(Boolean)

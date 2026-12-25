@@ -23,6 +23,7 @@ import { PageLoadError } from './PageLoadError'
 import { ObservableHint } from '@legendapp/state'
 import { mainClient } from '@/lib/main-client'
 import { loadWebDav, syncWebDav } from '@/lib/webdav-sync'
+import { customServiceHosts } from '@/lib/custom-services'
 import { taskbarControls } from '@/lib/taskbar-controls'
 import { onDownloadProgress } from '@/lib/download-progress'
 import { describeDownloadError } from '@/lib/download-error'
@@ -492,6 +493,8 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
   const pullToRefreshEnabled = useValue(settings$.pullToRefreshEnabled)
   const defaultZoom = useValue(settings$.defaultZoom)
   const customUserAgent = useValue(settings$.userAgent)
+  const customServices = useValue(settings$.customServices)
+  const allowedHosts = customServiceHosts(customServices)
   // Seeded before the first render reads it, so a start on an external display
   // mounts the webview with the desktop user agent instead of loading the
   // mobile site and reloading right after.
@@ -556,6 +559,13 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
   // portrait and landscape alike.
   const nativeHeaderOverlays = !isWeb && (autoHideHeader || hideToolbarWhenScrolled || nativeDoubleTapHeader)
   const nativeHeaderInset = nativeHeaderOverlays && headerShown && !pictureInPicture ? headerHeight : 0
+
+  useEffect(() => {
+    if (isWeb) {
+      void mainClient.setCustomServiceHosts?.(allowedHosts)?.catch?.(() => undefined)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allowedHosts.join(',')])
 
   useEffect(() => {
     if (isWeb) {
@@ -1229,6 +1239,7 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
           flex: 1,
         }}
         useragent={userAgent}
+        allowedHosts={allowedHosts}
         pullToRefreshEnabled={false}
         textZoom={defaultZoom}
         scriptOnStart={`window.isAndroid = true;\n${splitRolePrelude(splitWatchView, 'player', playerMini)}window.NouTubePlayerWarmup = window.NouTubePlayerWarmup || ${!playerUrl};\n${preludeJs}\n${contentJs}`}
@@ -1275,6 +1286,7 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
                   flex: 1,
                 }}
                 useragent={userAgent}
+                allowedHosts={allowedHosts}
                 pullToRefreshEnabled={pullToRefreshEnabled}
                 textZoom={defaultZoom}
                 scriptOnStart={`window.isAndroid = true;\n${splitRolePrelude(splitWatchView, 'browse')}\n${preludeJs}\n${contentJs}`}

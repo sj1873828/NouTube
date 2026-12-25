@@ -10,6 +10,7 @@ import { showToast } from '@/lib/toast'
 import { NouText } from '../NouText'
 import { NouLink } from '../link/NouLink'
 import { SettingsModalTabSync } from './SettingsModalTabSync'
+import { SettingsServicesContent } from './SettingsServicesContent'
 import {
   SettingsActionRow,
   SettingsAppearanceContent,
@@ -48,6 +49,7 @@ export type SettingsPage =
   | 'tools'
   | 'transfer'
   | 'sync'
+  | 'services'
   | 'about'
   | 'changelog'
 
@@ -241,6 +243,7 @@ export const SettingsTree = forwardRef<
     tools: { title: t('settings.tools') },
     transfer: { title: t('settings.transfer') },
     sync: { title: t('sync.label') },
+    services: { title: 'Otros servicios' },
     about: { title: t('about.label') },
     changelog: { title: t('changelog.label') },
   } satisfies Record<SettingsPage, { title: string }>
@@ -269,6 +272,19 @@ export const SettingsTree = forwardRef<
                   description={t('settings.userStyles.hint')}
                   icon="brush"
                   onPress={() => pushPage('styles')}
+                  isLast
+                />
+              </View>
+            </SettingsSection>
+
+            <SettingsSection label="Otros servicios">
+              <View className={surfaceCls}>
+                <SettingsNavRow
+                  title="Otros servicios"
+                  description="Añade Twitch o cualquier página con nombre y URL; aparece arriba junto a YouTube"
+                  icon="language"
+                  meta={String(settings$.customServices.get().length)}
+                  onPress={() => pushPage('services')}
                   isLast
                 />
               </View>
@@ -373,6 +389,9 @@ export const SettingsTree = forwardRef<
 
       case 'sync':
         return renderSync ? renderSync() : <SettingsModalTabSync />
+
+      case 'services':
+        return <SettingsServicesContent />
 
       case 'changelog':
         return <SettingsChangelogContent />

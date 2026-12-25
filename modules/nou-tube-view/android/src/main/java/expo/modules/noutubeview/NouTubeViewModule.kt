@@ -398,6 +398,10 @@ class NouTubeViewModule : Module() {
         view.setTextZoom(zoom)
       }
 
+      Prop("allowedHosts") { view: NouTubeView, hosts: List<String> ->
+        view.allowedHosts = hosts.map { it.lowercase() }
+      }
+
       Events("onLoad", "onMessage")
 
       AsyncFunction("clearData") { view: NouTubeView -> view.clearData() }

@@ -1,4 +1,5 @@
 import { ui$ } from '@/states/ui'
+import { settings$ } from '@/states/settings'
 import { fixSharingUrl } from './page'
 import { isSupportedUrl } from './supported-url'
 
@@ -21,7 +22,7 @@ export function getPastedUrl(text: string) {
     return value
   }
   const fixed = fixSharingUrl(value)
-  return isSupportedUrl(fixed) ? fixed : ''
+  return isSupportedUrl(fixed, [], settings$.customServices.get()) ? fixed : ''
 }
 
 /* Returns whether the clipboard held a URL we handle. */

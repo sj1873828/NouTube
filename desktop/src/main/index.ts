@@ -10,6 +10,7 @@ import { checkForUpdateOnStart } from './lib/auto-update'
 import { initMainChannel } from './ipc/main'
 import contextMenu from 'electron-context-menu'
 import { isSupportedUrl, normalizeSupportedUrl } from '@/lib/supported-url'
+import { getCustomServiceHosts } from './lib/custom-services'
 import { uiClient } from './ipc/ui'
 import { resolveVideoLinkTitle } from './lib/link-title'
 import { watchShortcuts } from './lib/shortcuts'
@@ -59,7 +60,7 @@ function createWindow(): void {
     if (String(details.disposition) === 'picture-in-picture') {
       return { action: 'allow' }
     }
-    if (isSupportedUrl(details.url)) {
+    if (isSupportedUrl(details.url, getCustomServiceHosts())) {
       void uiClient.openInAppTab(normalizeSupportedUrl(details.url))
     } else {
       shell.openExternal(details.url)
@@ -104,14 +105,14 @@ function createWindow(): void {
       return [
         {
           label: 'Open Link in New Tab',
-          visible: Boolean(params.linkURL) && isSupportedUrl(url),
+          visible: Boolean(params.linkURL) && isSupportedUrl(url, getCustomServiceHosts()),
           click: () => {
             void uiClient.openInAppTab(normalizeSupportedUrl(url))
           },
         },
         {
           label: 'Star',
-          visible: Boolean(params.linkURL) && isSupportedUrl(url),
+          visible: Boolean(params.linkURL) && isSupportedUrl(url, getCustomServiceHosts()),
           click: async () => {
             const title = await resolveVideoLinkTitle(wc, url, params.linkText)
             void uiClient.star(normalizeSupportedUrl(url), title)
@@ -151,7 +152,7 @@ function createWindow(): void {
         return { action: 'allow' }
       }
       const url = resolveTargetUrl(details.url)
-      if (isSupportedUrl(url)) {
+      if (isSupportedUrl(url, getCustomServiceHosts())) {
         void uiClient.openInAppTab(normalizeSupportedUrl(url))
       } else {
         shell.openExternal(url)

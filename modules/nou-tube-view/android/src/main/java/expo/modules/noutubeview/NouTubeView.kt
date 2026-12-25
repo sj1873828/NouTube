@@ -265,6 +265,9 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
   internal val onMessage by EventDispatcher()
 
   private var scriptOnStart = ""
+  // Dominios raíz de los servicios propios de Ángel (twitch.tv…): ese dominio
+  // y sus subdominios navegan dentro; el resto se abre fuera. Autor: Ángel
+  var allowedHosts: List<String> = emptyList()
   private var userScriptsOnStart: List<String> = emptyList()
   // Belongs to the one load it was handed with (see loadUrl), run ahead of
   // scriptOnStart. React props reach this view on their own schedule, so a
@@ -689,10 +692,12 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
               emit("yt-music-desktop", mapOf<String, Any>())
               return true
             }
-            if (uri.host in VIEW_HOSTS ||
-              (uri.host?.startsWith("accounts.google.") == true) ||
-              (uri.host?.startsWith("gds.google.") == true) ||
-              (uri.host?.endsWith(".youtube.com") == true)
+            val host = uri.host?.lowercase()
+            if (host in VIEW_HOSTS ||
+              (host?.startsWith("accounts.google.") == true) ||
+              (host?.startsWith("gds.google.") == true) ||
+              (host?.endsWith(".youtube.com") == true) ||
+              (host != null && allowedHosts.any { root -> host == root || host.endsWith(".$root") })
             ) {
               return false
             } else {

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { TextInput, View, useColorScheme } from 'react-native'
 import { NouText } from '../NouText'
 import { NouButton } from '../button/NouButton'
-import { loadWebDav, loadLastSync, testWebDav, acceptWebDav, syncWebDav, type WebDavConfig } from '@/lib/webdav-sync'
+import { loadWebDav, loadLastSync, testWebDav, acceptWebDav, syncWebDav, WebDavFileMissingError, type SyncResult, type WebDavConfig } from '@/lib/webdav-sync'
+import { showConfirm } from '@/lib/confirm'
 
 export const SettingsModalTabSync = () => {
   const dark = useColorScheme() !== 'light'
@@ -11,10 +12,33 @@ export const SettingsModalTabSync = () => {
   const [busy, setBusy] = useState(false)
   const [lastSync, setLastSync] = useState('')
   useEffect(() => { void loadWebDav().then(setCfg); void loadLastSync().then(setLastSync) }, [])
-  const run = async (fn: (c: WebDavConfig) => Promise<void>, ok: string) => {
+  const describe = (r: SyncResult) => {
+    const fecha = r.serverExportedAt
+      ? ` Archivo del servidor: ${new Intl.DateTimeFormat('es-ES', { dateStyle: 'full', timeStyle: 'medium' }).format(new Date(r.serverExportedAt))}.`
+      : ''
+    const cargado = `${r.bookmarks} marcadores, ${r.folders} carpetas, ${r.feeds} feeds y ${r.services} servicios propios`
+    if (r.mode === 'server') return `Cliente nuevo: se cargó todo desde el servidor (${cargado}) y no se subió nada.${fecha}`
+    if (r.mode === 'created') return `Se creó wdtube-config.json en tu servidor con este cliente (${cargado}).`
+    return `Sincronización completada (${cargado}; copia previa en wdtube-config.bak.json).${fecha}`
+  }
+  const run = async (fn: (c: WebDavConfig, o?: { createIfMissing?: boolean }) => Promise<SyncResult | void>, ok: string) => {
     setBusy(true); setMsg('')
-    try { await fn(cfg); setMsg(ok); setLastSync(await loadLastSync()) } catch (e) { setMsg(e instanceof Error ? e.message : String(e)) }
-    finally { setBusy(false) }
+    try {
+      const r = await fn(cfg)
+      setMsg(r ? describe(r) : ok)
+      setLastSync(await loadLastSync())
+    } catch (e) {
+      if (e instanceof WebDavFileMissingError) {
+        setBusy(false)
+        showConfirm(
+          'No hay archivo en el servidor',
+          'No existe wdtube-config.json en esa carpeta. Puede ser la carpeta equivocada. ¿Crear el archivo con los datos de este cliente?',
+          () => void run((c) => fn(c, { createIfMissing: true }), ok),
+        )
+        return
+      }
+      setMsg(e instanceof Error ? e.message : String(e))
+    } finally { setBusy(false) }
   }
   const lastSyncText = lastSync
     ? new Intl.DateTimeFormat('es-ES', { dateStyle: 'full', timeStyle: 'medium' }).format(new Date(lastSync))
