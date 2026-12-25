@@ -1,5 +1,5 @@
 import { ipcMain, type WebContents } from 'electron'
-import { getMouseHistoryDirection, matchShortcut } from 'noutube/lib/desktop-shortcuts'
+import { getMouseHistoryDirection, matchShortcut } from 'wdtube/lib/desktop-shortcuts'
 import { EDITING_CHANNEL } from 'main/ipc/constants.js'
 import { uiClient } from 'main/ipc/ui.js'
 

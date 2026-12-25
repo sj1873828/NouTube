@@ -1,13 +1,13 @@
 {
-  "name": "noutube-desktop",
-  "productName": "NouTube",
-  "version": "0.3.6",
+  "name": "wdtube-desktop",
+  "productName": "wdTube",
+  "version": "0.7.13",
   "description": "YouTube and YouTube Music in a single app",
   "main": "./out/main/index.js",
   "author": "Nonbili Inc.",
   "homepage": "https://github.com/nonbili/NouTube",
   "scripts": {
-    "preinstall": "touch ../node_modules/noutube",
+    "preinstall": "touch ../node_modules/wdtube",
     "format": "prettier --write .",
     "lint": "eslint --cache .",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false -w",
@@ -45,9 +45,9 @@
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.20",
-    "noutube": "link:noutube",
     "react-hot-toast": "^2.5.2",
     "vite": "^7.0.6",
-    "vite-plugin-react-native-web": "^2.2.1"
+    "vite-plugin-react-native-web": "^2.2.1",
+    "wdtube": "file:.."
   }
 }

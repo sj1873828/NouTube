@@ -6,11 +6,11 @@ import {
   transformPlayerResponse,
   transformReelResponse,
   transformSearchResponse,
-} from 'noutube/lib/intercept'
-import { transformWatchResponseStream } from 'noutube/lib/watch-response-stream'
+} from 'wdtube/lib/intercept'
+import { transformWatchResponseStream } from 'wdtube/lib/watch-response-stream'
 import { transformHtmlStream } from './html-stream'
 import { noAdPlayerRequestBody, noAdWatchUrl } from './no-ad-request'
-import { createDefaultBlocklistSnapshot, normalizeBlocklist, type BlocklistSnapshot } from 'noutube/lib/blocklist'
+import { createDefaultBlocklistSnapshot, normalizeBlocklist, type BlocklistSnapshot } from 'wdtube/lib/blocklist'
 
 let currentBlocklist = createDefaultBlocklistSnapshot()
 // Ad blocking is opt-out and separate from the interception itself, which the

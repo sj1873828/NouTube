@@ -57,13 +57,13 @@ export default defineConfig({
     plugins: [externalizeDepsPlugin()],
     resolve: {
       alias: {
-        '@': 'noutube',
+        '@': 'wdtube',
         main: resolve('src/main'),
       },
     },
   },
   preload: {
-    plugins: [externalizeDepsPlugin({ exclude: ['noutube'] })],
+    plugins: [externalizeDepsPlugin({ exclude: ['wdtube'] })],
   },
   renderer: {
     define: {
@@ -71,7 +71,7 @@ export default defineConfig({
     },
     resolve: {
       alias: {
-        '@': 'noutube',
+        '@': 'wdtube',
         '@renderer': resolve('src/renderer'),
         main: resolve('src/main'),
         'expo-modules-core-polyfill': resolve('../node_modules/expo-modules-core/src/polyfill/index.web.ts'),

@@ -1,6 +1,6 @@
 import { gunzipSync } from 'node:zlib'
-import { noAdPlayerJson } from 'noutube/lib/no-ad-request'
-export { NO_AD_PLAYER_PARAMS, noAdWatchUrl } from 'noutube/lib/no-ad-request'
+import { noAdPlayerJson } from 'wdtube/lib/no-ad-request'
+export { NO_AD_PLAYER_PARAMS, noAdWatchUrl } from 'wdtube/lib/no-ad-request'
 
 // In-page navigation requests the player response from /player, or from
 // /get_watch as `playerRequest`. The body may be gzipped by the page.
