@@ -2,13 +2,9 @@ import { Pressable, ScrollView, View, useColorScheme } from 'react-native'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useState } from 'react'
 import { clsx, isWeb, nIf } from '@/lib/utils'
 import { useValue } from '@legendapp/state/react'
-import { auth$ } from '@/states/auth'
 import { settings$ } from '@/states/settings'
 import { t } from 'i18next'
-import { capitalize } from 'es-toolkit'
 import MaterialIcons, { type MaterialIconsIconName } from '@react-native-vector-icons/material-icons'
-import { queryClient } from '@/lib/query/client'
-import { getReleaseFeedQuery } from '@/lib/query/changelog'
 import { mainClient } from '@/lib/main-client'
 import { showToast } from '@/lib/toast'
 import { NouText } from '../NouText'
@@ -29,7 +25,7 @@ import { useTwColor } from '@/lib/theme'
 import { FAQ_URL } from '@/lib/help'
 import { SettingsScrollContext, useSettingsScrollView } from './settings-scroll'
 
-const repo = 'https://github.com/nonbili/NouTube'
+const repo = 'https://github.com/sj1873828/NouTube'
 const donateLinks = [
   { label: 'GitHub Sponsors', detail: 'github.com/sponsors/rnons', url: 'https://github.com/sponsors/rnons' },
   { label: 'Liberapay', detail: 'liberapay.com/rnons', url: 'https://liberapay.com/rnons' },
@@ -131,9 +127,6 @@ export const SettingsExternalRow: React.FC<{
   )
 }
 
-function formatPlanLabel(plan?: string) {
-  return plan ? capitalize(plan) : 'Free'
-}
 
 export interface SettingsTreeHandle {
   /* Pops one page, or reports that the tree is already at its root and the
@@ -163,7 +156,6 @@ export const SettingsTree = forwardRef<
 >(({ version, onExit, renderSync, showShellTools = true }, ref) => {
   const tw = useTwColor()
   const theme = useValue(settings$.theme)
-  const { user, plan } = useValue(auth$)
   const colorScheme = useColorScheme()
   const isDark = colorScheme !== 'light'
   const [pageStack, setPageStack] = useState<SettingsPage[]>(['home'])
@@ -182,9 +174,6 @@ export const SettingsTree = forwardRef<
         ? t('settings.theme.light')
         : t('settings.theme.system')
 
-  useEffect(() => {
-    void queryClient.prefetchQuery(getReleaseFeedQuery())
-  }, [])
 
   useEffect(() => {
     let active = true
@@ -308,9 +297,9 @@ export const SettingsTree = forwardRef<
               <View className={surfaceCls}>
                 <SettingsNavRow
                   title={t('sync.label')}
-                  description={user?.email || t('settings.syncHintShort')}
+                  description={t('settings.syncHintShort')}
                   icon="sync"
-                  meta={formatPlanLabel(plan)}
+                  meta="WebDAV"
                   onPress={() => pushPage('sync')}
                 />
                 <SettingsNavRow
@@ -427,7 +416,7 @@ export const SettingsTree = forwardRef<
 
             <SettingsSection label={t('about.code')}>
               <View className={surfaceCls}>
-                <SettingsExternalRow title="GitHub" detail="github.com/nonbili/NouTube" href={repo} icon="code" isLast />
+                <SettingsExternalRow title="GitHub" detail="github.com/sj1873828/NouTube" href={repo} icon="code" isLast />
               </View>
             </SettingsSection>
 

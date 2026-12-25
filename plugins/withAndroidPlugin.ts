@@ -199,7 +199,19 @@ const withPictureInPicture: ConfigPlugin = (config) => {
   })
 }
 
+const withWdTubeManifest: ConfigPlugin = (config) =>
+  withAndroidManifest(config, (config) => {
+    const app = config.modResults.manifest.application?.[0]
+    if (app) {
+      app.$['android:allowBackup'] = 'false'
+      app.$['android:usesCleartextTraffic'] = 'true'
+      app.$['android:label'] = 'wdTube'
+    }
+    return config
+  })
+
 const withAndroidSigningConfig: ConfigPlugin = (config) => {
+  config = withWdTubeManifest(config)
   config = withKeepRules(config)
   config = withPictureInPicture(config)
   config = withSecondaryDisplayMetricsFix(config)

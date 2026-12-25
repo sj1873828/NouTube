@@ -3,11 +3,11 @@
     "desktop",
     "extension"
   ],
-  "name": "noutube",
+  "name": "wdtube",
   "private": true,
   "main": "index.js",
   "version": "0.7.13",
-  "versionCode": 93,
+  "versionCode": 94,
   "buildNumber": "14",
   "iosVersion": "0.7.6",
   "scripts": {
@@ -31,7 +31,6 @@
     "@react-native-vector-icons/material-icons": "^13.1.2",
     "@react-navigation/drawer": "^7.3.9",
     "@react-navigation/native": "^7.1.6",
-    "@supabase/supabase-js": "^2.54.0",
     "@tanstack/react-query": "^5.84.2",
     "cheerio": "^1.1.0",
     "dayjs": "^1.11.18",

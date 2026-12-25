@@ -17,15 +17,15 @@ const intentFilters = [
 
 module.exports = ({ config }: { config: ExpoConfig }) => {
   return {
-    name: 'NouTube',
-    slug: 'noutube',
+    name: 'wdTube',
+    slug: 'wdtube',
     version,
     icon: './assets/images/icon.png',
-    scheme: 'noutube',
+    scheme: 'wdtube',
     userInterfaceStyle: 'automatic',
     ios: {
       supportsTablet: true,
-      bundleIdentifier: 'jp.nonbili.noutube',
+      bundleIdentifier: 'jp.nonbili.wdtube',
       appleTeamId: 'NXW8RMPV8L',
       // Pinned so new builds stay on the same TestFlight version; review may still be required.
       version: iosVersion,
@@ -46,10 +46,10 @@ module.exports = ({ config }: { config: ExpoConfig }) => {
       adaptiveIcon: {
         foregroundImage: './assets/images/adaptive-icon.png',
         monochromeImage: './assets/images/monochrome-icon.png',
-        backgroundColor: '#ffffff',
+        backgroundColor: '#facc15',
       },
       predictiveBackGestureEnabled: false,
-      package: 'jp.nonbili.noutube',
+      package: 'jp.nonbili.wdtube',
       intentFilters,
     },
     web: {

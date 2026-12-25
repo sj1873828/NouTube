@@ -20,10 +20,6 @@ import type { WebviewTag } from 'electron'
 import { NouHeader } from '../header/NouHeader'
 import { WebviewContainer } from './webview-container'
 import { PageLoadError } from './PageLoadError'
-import { syncSupabase } from '@/lib/supabase/sync'
-import { useAccountChoicePrompt } from '@/lib/hooks/useAccountChoicePrompt'
-import { auth$ } from '@/states/auth'
-import { useMe } from '@/lib/hooks/useMe'
 import { ObservableHint } from '@legendapp/state'
 import { mainClient } from '@/lib/main-client'
 import { taskbarControls } from '@/lib/taskbar-controls'
@@ -548,8 +544,6 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
     `window.NouTubeUserStyles = ${JSON.stringify(getUserStylesSnapshot())};` +
     `window.NouTubeBlocklist = ${JSON.stringify(getBlocklistSnapshot(blocklistState))};` +
     `window.NouTubeDownloads = ${isIos ? 'false' : 'true'};`
-  const { userId, me } = useMe()
-  useAccountChoicePrompt()
   const userAgent = resolveUserAgent(
     isIos ? 'ios' : isWeb ? 'web' : 'android',
     customUserAgent,
@@ -575,15 +569,6 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
         .then(() => setBlocklistSynced(true))
     }
 
-    // Background yt-dlp update every 2 weeks
-    const TWO_WEEKS = 14 * 24 * 60 * 60 * 1000
-    const now = Date.now()
-    const lastUpdate = settings$.lastYtDlpUpdate.get()
-    if (now - lastUpdate > TWO_WEEKS) {
-      mainClient.updateYtDlp().then(() => {
-        settings$.lastYtDlpUpdate.set(now)
-      })
-    }
 
     return onDownloadProgress((payload) => {
       const current = downloads$[payload.url].get()
@@ -695,32 +680,6 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
     ui$.url.set(home)
   }, [])
 
-  useEffect(() => {
-    auth$.plan.set(me?.plan)
-    let lastRunAt = 0
-    const runSync = () => {
-      lastRunAt = Date.now()
-      void syncSupabase().catch((error) => {
-        logger.error('syncSupabase failed', error)
-      })
-    }
-
-    if (userId && me?.plan && me.plan !== 'free') {
-      runSync()
-      const timer = setInterval(
-        () => runSync(),
-        5 * 60 * 1000, // 5 minutes
-      )
-      // Coming back to the app is when another device's changes are most likely waiting.
-      const appState = AppState.addEventListener('change', (state) => {
-        if (state === 'active' && Date.now() - lastRunAt >= RETURN_SYNC_THROTTLE_MS) runSync()
-      })
-      return () => {
-        clearInterval(timer)
-        appState.remove()
-      }
-    }
-  }, [me?.plan, userId])
 
   const onMessage = useCallback(
     async (type: string, data: any, source: 'browse' | 'player' = 'browse') => {
