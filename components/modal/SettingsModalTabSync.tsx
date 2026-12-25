@@ -16,7 +16,7 @@ export const SettingsModalTabSync = () => {
     const fecha = r.serverExportedAt
       ? ` Archivo del servidor: ${new Intl.DateTimeFormat('es-ES', { dateStyle: 'full', timeStyle: 'medium' }).format(new Date(r.serverExportedAt))}.`
       : ''
-    const cargado = `${r.bookmarks} marcadores, ${r.folders} carpetas, ${r.feeds} feeds y ${r.services} servicios propios`
+    const cargado = `${r.bookmarks} marcadores, ${r.folders} carpetas, ${r.feeds} feeds y ${r.services} grupos de servicios`
     if (r.mode === 'server') return `Cliente nuevo: se cargó todo desde el servidor (${cargado}) y no se subió nada.${fecha}`
     if (r.mode === 'created') return `Se creó wdtube-config.json en tu servidor con este cliente (${cargado}).`
     return `Sincronización completada (${cargado}; copia previa en wdtube-config.bak.json).${fecha}`

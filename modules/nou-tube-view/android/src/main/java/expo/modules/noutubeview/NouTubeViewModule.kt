@@ -11,6 +11,7 @@ import android.view.accessibility.CaptioningManager
 import android.webkit.WebSettings
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.webkit.ProxyConfig
+import androidx.webkit.ProfileStore
 import androidx.webkit.ProxyController
 import androidx.webkit.WebViewFeature
 import expo.modules.kotlin.Promise
@@ -220,6 +221,24 @@ class NouTubeViewModule : Module() {
       Regex("""Chrome/(\d+)""").find(userAgent)?.groupValues?.get(1)?.toIntOrNull()
     }
 
+    // ¿Puede este WebView aislar caché/cookies/sesión por grupo? Sin
+    // MULTI_PROFILE, JS avisa en vez de fingir el aislamiento. Autor: Ángel
+    Function("isMultiProfileSupported") {
+      WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
+    }
+
+    Function("deleteWebViewProfile") { profileName: String ->
+      if (profileName.isEmpty() || !WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+        return@Function false
+      }
+      try {
+        ProfileStore.getInstance().deleteProfile(profileName)
+        true
+      } catch (_: Exception) {
+        false
+      }
+    }
+
     Function("setTheme") { theme: String? ->
       var mode = AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
       if (theme == "dark") {
@@ -400,6 +419,18 @@ class NouTubeViewModule : Module() {
 
       Prop("allowedHosts") { view: NouTubeView, hosts: List<String> ->
         view.allowedHosts = hosts.map { it.lowercase() }
+      }
+
+      Prop("profileName") { view: NouTubeView, name: String ->
+        view.setProfileName(name)
+      }
+
+      Prop("groupId") { view: NouTubeView, id: String ->
+        view.groupId = id
+      }
+
+      Prop("groupHostsJson") { view: NouTubeView, json: String ->
+        view.setGroupHostsJson(json)
       }
 
       Events("onLoad", "onMessage")

@@ -5,11 +5,15 @@ import { genId } from '@/lib/utils'
 import { getLastPlaying, getVideoIdFromUrl, withResumeTime } from '@/lib/last-playing'
 import { history$ } from './history'
 import { settings$ } from './settings'
+import { resolveGroupIdForUrl, YOUTUBE_GROUP_ID } from '@/lib/custom-services'
 
 export interface Tab {
   id: string
   url: string
   pageUrl: string
+  // Grupo de servicios de la pestaña: su partición de Electron es la de
+  // ese grupo. Ausente en pestañas guardadas por versiones sin grupos.
+  groupId?: string
   title?: string
   icon?: string
   isLoading?: boolean
@@ -27,11 +31,11 @@ interface Store {
 
   currentTab: () => Tab | undefined
   activePageUrl: () => string
-  openTab: (url?: string) => string
+  openTab: (url?: string, groupId?: string) => string
   duplicateTab: (index?: number) => string | undefined
   closeTab: (index?: number) => void
   reopenClosedTab: (tabId: string) => string | undefined
-  updateTabUrl: (url: string, index?: number) => void
+  updateTabUrl: (url: string, index?: number, groupId?: string) => void
   setTabPageUrl: (url: string, index?: number) => void
   setTabLoading: (loading: boolean, index?: number) => void
   setTabCanGoBack: (canGoBack: boolean, index?: number) => void
@@ -60,6 +64,9 @@ function normalizeTabs(data: Partial<Store> | undefined) {
       seenIds.add(tab.id)
       tab.url = tab.url || getDefaultTabUrl()
       tab.pageUrl = tab.pageUrl || tab.url
+      if (typeof tab.groupId !== 'string' || !tab.groupId) {
+        tab.groupId = undefined
+      }
       tab.isLoading = false
       tab.canGoBack = false
       return tab
@@ -86,11 +93,12 @@ function normalizeTabs(data: Partial<Store> | undefined) {
   return data
 }
 
-function newTab(url = getDefaultTabUrl()): Tab {
+function newTab(url = getDefaultTabUrl(), groupId?: string): Tab {
   return {
     id: genId(),
     url,
     pageUrl: url,
+    groupId: groupId || resolveGroupIdForUrl(url, settings$.serviceGroups.get()),
     isLoading: Boolean(url),
     canGoBack: false,
   }
@@ -103,7 +111,12 @@ function getTargetIndex(index?: number) {
 function updateHomeFromUrl(url: string) {
   try {
     const { host } = new URL(url)
-    settings$.home.set(host === 'music.youtube.com' ? 'yt-music' : 'yt')
+    // Solo YouTube/YouTube Music mueven el inicio; un grupo propio no.
+    if (host === 'music.youtube.com') {
+      settings$.home.set('yt-music')
+    } else if (host === 'youtube.com' || host.endsWith('.youtube.com')) {
+      settings$.home.set('yt')
+    }
   } catch {}
 }
 
@@ -126,8 +139,8 @@ export const tabs$: Observable<Store> = observable<Store>({
     return tab?.pageUrl || tab?.url || ''
   },
 
-  openTab: (url = getDefaultTabUrl()) => {
-    const tab = newTab(url)
+  openTab: (url = getDefaultTabUrl(), groupId) => {
+    const tab = newTab(url, groupId)
     tabs$.tabs.push(tab)
     tabs$.activeTabIndex.set(tabs$.tabs.length - 1)
     return tab.id
@@ -140,7 +153,7 @@ export const tabs$: Observable<Store> = observable<Store>({
       return undefined
     }
     const url = sourceTab.pageUrl || sourceTab.url
-    const tab = newTab(url)
+    const tab = newTab(url, sourceTab.groupId)
     tabs$.tabs.splice(targetIndex + 1, 0, tab)
     tabs$.activeTabIndex.set(targetIndex + 1)
     return tab.id
@@ -192,16 +205,18 @@ export const tabs$: Observable<Store> = observable<Store>({
     return reopened.id
   },
 
-  updateTabUrl: (url, index) => {
+  updateTabUrl: (url, index, groupId) => {
     const targetIndex = getTargetIndex(index)
     const tab$ = tabs$.tabs[targetIndex]
     if (!tab$?.get()) {
-      tabs$.openTab(url)
+      tabs$.openTab(url, groupId)
       return
     }
     tab$.assign({
       url,
       pageUrl: url,
+      groupId:
+        groupId || resolveGroupIdForUrl(url, settings$.serviceGroups.get(), tab$.get().groupId || YOUTUBE_GROUP_ID),
       title: undefined,
       icon: undefined,
       isLoading: Boolean(url),

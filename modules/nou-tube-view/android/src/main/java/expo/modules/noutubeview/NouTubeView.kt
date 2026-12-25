@@ -50,6 +50,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import androidx.webkit.ProfileStore
 import androidx.webkit.ScriptHandler
 import androidx.webkit.UserAgentMetadata
 import androidx.webkit.WebSettingsCompat
@@ -63,6 +64,7 @@ import java.io.ByteArrayInputStream
 import java.net.URI
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import kotlin.coroutines.resumeWithException
@@ -92,6 +94,30 @@ val VIEW_HOSTS = arrayOf(
 
 // Pages the content script is registered on ahead of time (see registerStartScript).
 private val START_SCRIPT_ORIGINS = setOf("https://youtube.com", "https://*.youtube.com")
+
+// Grupo al que pertenece un host, para no navegar a otro grupo mezclando
+// su sesión con la de esta vista. Varios grupos pueden compartir dominio
+// (dos cuentas del mismo servicio): el grupo actual manda si coincide.
+// YouTube/YouTube Music son su propio grupo ("youtube"). Un dominio ajeno
+// (login de Google de un servicio…) devuelve null: se queda en esta vista.
+// Autor: Ángel
+internal fun groupIdForHost(
+  host: String?,
+  groupHosts: List<Pair<String, List<String>>>,
+  currentGroupId: String
+): String? {
+  val clean = host?.lowercase() ?: return null
+  val matching = groupHosts.filter { (_, roots) ->
+    roots.any { root -> clean == root || clean.endsWith(".$root") }
+  }
+  if (matching.isNotEmpty()) {
+    return if (matching.any { it.first == currentGroupId }) currentGroupId else matching.first().first
+  }
+  if (clean == "youtube.com" || clean.endsWith(".youtube.com") || clean == "youtu.be") {
+    return "youtube"
+  }
+  return null
+}
 
 // How the page reports a fullscreen entry, see FULLSCREEN_MODE_JS.
 internal const val FULLSCREEN_PORTRAIT_VIDEO = 0
@@ -265,9 +291,14 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
   internal val onMessage by EventDispatcher()
 
   private var scriptOnStart = ""
-  // Dominios raíz de los servicios propios de Ángel (twitch.tv…): ese dominio
+  // Dominios raíz de los grupos propios de Ángel (twitch.tv…): ese dominio
   // y sus subdominios navegan dentro; el resto se abre fuera. Autor: Ángel
   var allowedHosts: List<String> = emptyList()
+  // Grupo de esta vista y dominios de cada grupo: un enlace a otro grupo
+  // se emite a JS (open-group-url) para cambiar de perfil antes de cargar.
+  var groupId: String = "youtube"
+  private var groupHosts: List<Pair<String, List<String>>> = emptyList()
+  private var profileName: String = ""
   private var userScriptsOnStart: List<String> = emptyList()
   // Belongs to the one load it was handed with (see loadUrl), run ahead of
   // scriptOnStart. React props reach this view on their own schedule, so a
@@ -693,6 +724,11 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
               return true
             }
             val host = uri.host?.lowercase()
+            val targetGroupId = groupIdForHost(host, groupHosts, groupId)
+            if (targetGroupId != null && targetGroupId != groupId) {
+              emit("open-group-url", mapOf("url" to url, "groupId" to targetGroupId))
+              return true
+            }
             if (host in VIEW_HOSTS ||
               (host?.startsWith("accounts.google.") == true) ||
               (host?.startsWith("gds.google.") == true) ||
@@ -989,8 +1025,56 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
     userScriptsOnStart = scripts
   }
 
+  fun setGroupHostsJson(json: String) {
+    groupHosts = try {
+      val array = JSONArray(json)
+      (0 until array.length()).map { i ->
+        val item = array.getJSONObject(i)
+        val hosts = item.optJSONArray("hosts") ?: JSONArray()
+        item.optString("id") to (0 until hosts.length()).map { hosts.optString(it).lowercase() }
+      }.filter { it.first.isNotEmpty() }
+    } catch (_: Exception) {
+      emptyList()
+    }
+  }
+
+  // Perfil AndroidX WebKit del grupo: caché, cookies y sesión aisladas de
+  // los demás grupos y de YouTube (perfil por defecto, nombre vacío). La
+  // vista se remonta al cambiar de grupo, así que esto llega antes de la
+  // primera navegación. Sin MULTI_PROFILE no se finge aislamiento: JS ya
+  // avisa al usuario y la vista sigue en el perfil de siempre. Autor: Ángel
+  fun setProfileName(name: String) {
+    if (name == profileName) return
+    profileName = name
+    if (name.isEmpty()) return
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+      emit("log", mapOf("msg" to "MULTI_PROFILE no soportado: el grupo comparte sesión"))
+      return
+    }
+    try {
+      ProfileStore.getInstance().getOrCreateProfile(name)
+      WebViewCompat.setProfile(webView, name)
+      WebViewCompat.getProfile(webView)?.cookieManager?.setAcceptCookie(true)
+      // El script de inicio se registró sobre el perfil anterior.
+      registerStartScript()
+    } catch (e: Exception) {
+      emit("group-profile-failed", mapOf("msg" to (e.message ?: "")))
+    }
+  }
+
+  private fun profileCookieManager(): CookieManager {
+    if (profileName.isNotEmpty() && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+      try {
+        WebViewCompat.getProfile(webView)?.cookieManager?.let { return it }
+      } catch (_: Exception) {
+      }
+    }
+    return CookieManager.getInstance()
+  }
+
   fun clearData() {
-    val cookieManager = CookieManager.getInstance()
+    // Solo el perfil de esta vista (su grupo), no los demás.
+    val cookieManager = profileCookieManager()
     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
       cookieManager.removeAllCookies(null)
     } else {

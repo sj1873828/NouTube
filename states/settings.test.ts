@@ -18,6 +18,29 @@ describe('settings', () => {
     }
   })
 
+  it('migra los servicios planos a grupos y sincroniza grupos con sub-URL y ocultos', () => {
+    const legacy = { customServices: [{ id: '1', name: 'Twitch', url: 'https://www.twitch.tv/' }] } as Partial<SettingsSnapshot>
+    expect(getSettingsSnapshot(legacy).serviceGroups).toEqual([
+      { id: '1', name: 'Twitch', hidden: false, urls: [{ id: '1', name: 'Twitch', url: 'https://www.twitch.tv/' }] },
+    ])
+    const groups = [
+      {
+        id: 'g1',
+        name: 'Grupo',
+        hidden: true,
+        urls: [
+          { id: 'u1', name: 'Inicio', url: 'https://www.twitch.tv/' },
+          { id: 'u2', name: 'Prensa', url: 'https://www.bbc.co.uk/' },
+        ],
+      },
+    ]
+    const snapshot = getSettingsSnapshot({ serviceGroups: groups })
+    expect(snapshot.serviceGroups).toEqual(groups)
+    // La lista plana para clientes antiguos no resucita el grupo oculto.
+    expect(snapshot.customServices).toEqual([])
+    expect(normalizeSettings({ serviceGroups: groups })?.serviceGroups).toEqual(groups)
+  })
+
   it('keeps proxy credentials out of backup and sync snapshots', () => {
     const snapshot = getSettingsSnapshot({ proxyUsername: 'device user', proxyPassword: 'device password' })
     expect(snapshot).not.toHaveProperty('proxyUsername')

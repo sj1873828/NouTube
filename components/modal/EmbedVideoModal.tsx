@@ -41,6 +41,9 @@ export const EmbedVideoModal: React.FC<{
           ref={ref}
           style={{ flex: 1 }}
           useragent={userAgent}
+          partition={isWeb ? 'persist:webview' : undefined}
+          profileName=""
+          groupId="youtube"
           scriptOnStart={scriptOnStart}
           userScriptsOnStart={userScriptsOnStart}
           onLoad={onLoad}

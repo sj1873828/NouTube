@@ -281,9 +281,9 @@ export const SettingsTree = forwardRef<
               <View className={surfaceCls}>
                 <SettingsNavRow
                   title="Otros servicios"
-                  description="Añade Twitch o cualquier página con nombre y URL; aparece arriba junto a YouTube"
+                  description="Grupos de páginas con sub-URL y sesión aislada; los visibles aparecen arriba junto a YouTube"
                   icon="language"
-                  meta={String(settings$.customServices.get().length)}
+                  meta={String(settings$.serviceGroups.get().length)}
                   onPress={() => pushPage('services')}
                   isLast
                 />

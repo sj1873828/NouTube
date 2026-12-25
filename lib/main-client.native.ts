@@ -33,7 +33,8 @@ export interface MainClient {
   setCookie(cookie: string): Promise<void>
   setBlocklist(blocklist: unknown): Promise<void> | void
   setBlockAds(enabled: boolean): Promise<void> | void
-  setCustomServiceHosts(hosts: string[]): Promise<void> | void
+  setServiceGroups(groups: Array<{ id: string; hosts: string[] }>): Promise<void> | void
+  clearServiceGroupData(partition: string): Promise<void> | void
   isUpdateSupported(): Promise<boolean>
   checkForUpdate(): Promise<UpdateCheckResult>
   quitAndInstall(): Promise<void> | void
@@ -119,7 +120,8 @@ export const mainClient: MainClient = {
   async setCookie() {},
   async setBlocklist() {},
   async setBlockAds() {},
-  async setCustomServiceHosts() {},
+  async setServiceGroups() {},
+  async clearServiceGroupData() {},
   async isUpdateSupported() {
     return false
   },

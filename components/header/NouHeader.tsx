@@ -45,6 +45,7 @@ import {
   type ToolbarButtonId,
 } from '@/lib/toolbar-buttons'
 import { navigateHistory } from '@/lib/history-navigation'
+import { visibleServiceGroups, YOUTUBE_GROUP_ID } from '@/lib/custom-services'
 import { togglePictureInPicture } from '@/lib/picture-in-picture'
 import { useTwColor } from '@/lib/theme'
 import { useWindowControlsInsets } from '@/lib/hooks/useWindowControlsInsets'
@@ -124,7 +125,7 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
   const desktopMode = useDesktopMode(isYTMusic)
   const normalizedActivePageUrl = activePageUrl ? normalizeUrl(activePageUrl) : ''
   const feedsEnabled = useValue(settings$.feedsEnabled)
-  const customServices = useValue(settings$.customServices)
+  const serviceGroups = useValue(settings$.serviceGroups)
   const allStarred = useValue(library$.urls)
   const starred = activePageUrl ? allStarred.has(getBookmarkKey(activePageUrl)) : false
   const bookmark = useValue(bookmarks$.getBookmarkByUrl(normalizedActivePageUrl))
@@ -169,11 +170,13 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
     if (isYTMusic) {
       newUrl = isWeb ? 'https://www.youtube.com' : 'https://m.youtube.com'
     }
-    updateUrl(newUrl)
+    updateUrl(newUrl, { groupId: YOUTUBE_GROUP_ID })
   }
 
   const onOpenHome = () => {
-    updateUrl(isYTMusic ? 'https://music.youtube.com/' : isWeb ? 'https://www.youtube.com/' : 'https://m.youtube.com/')
+    updateUrl(isYTMusic ? 'https://music.youtube.com/' : isWeb ? 'https://www.youtube.com/' : 'https://m.youtube.com/', {
+      groupId: YOUTUBE_GROUP_ID,
+    })
   }
 
   const goBack = () => navigateHistory(getNoutube(), 'back')
@@ -649,13 +652,20 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
               systemImage: isYTMusic ? 'play.rectangle.stack' : 'music.note.house',
               handler: onToggleHome,
             },
-            // Servicios propios de Ángel, junto a YouTube/YouTube Music.
-            ...customServices.map((service) => ({
-              label: service.name,
-              icon: <MaterialIcons name="language" size={18} color={headerControlColor} />,
-              systemImage: 'globe',
-              handler: () => updateUrl(service.url),
-            })),
+            // Grupos propios de Ángel, junto a YouTube/YouTube Music (que
+            // son su propio grupo). Los grupos ocultos no salen aquí: se
+            // recuperan en Ajustes → Otros servicios.
+            ...visibleServiceGroups(serviceGroups).flatMap((group) => [
+              ...(group.urls.length > 1 || group.urls[0]?.name !== group.name
+                ? [{ label: group.name, kind: 'label' as const, handler: () => {} }]
+                : []),
+              ...group.urls.map((sub) => ({
+                label: group.urls.length > 1 || sub.name !== group.name ? sub.name : group.name,
+                icon: <MaterialIcons name="language" size={18} color={headerControlColor} />,
+                systemImage: 'globe',
+                handler: () => updateUrl(sub.url, { groupId: group.id }),
+              })),
+            ]),
             {
               label: t('modals.history'),
               icon: <MaterialIcons name="history" size={18} color={headerControlColor} />,

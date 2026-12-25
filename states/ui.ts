@@ -6,10 +6,17 @@ import { isAndroid, isWeb } from '@/lib/utils'
 import { settings$ } from './settings'
 import { mainClient } from '@/lib/main-client'
 import { tabs$ } from './tabs'
+import { resolveGroupIdForUrl, YOUTUBE_GROUP_ID } from '@/lib/custom-services'
+import { warnIfGroupIsolationUnsupported } from '@/lib/group-session'
 
 interface Store {
   url: string
   pageUrl: string
+  // Grupo de servicios activo en la vista principal (Android/iOS): su
+  // perfil WebKit es el de la webview de navegación. En escritorio cada
+  // pestaña lleva su grupo (states/tabs.ts). YouTube/YouTube Music son
+  // su propio grupo, el de siempre.
+  activeGroupId: string
 
   // Split watch view (Android, opt-in): /watch runs in a second webview that
   // sits on top of the browsing one, so leaving a video keeps the feed exactly
@@ -79,6 +86,7 @@ interface Store {
 export const ui$ = observable<Store>({
   url: '',
   pageUrl: '',
+  activeGroupId: YOUTUBE_GROUP_ID,
 
   playerUrl: '',
   playerMode: 'hidden',
@@ -125,17 +133,31 @@ export const ui$ = observable<Store>({
   webview: undefined,
 })
 
-export function updateUrl(url: string, options: { newTab?: boolean } = {}) {
+export function updateUrl(url: string, options: { newTab?: boolean; groupId?: string } = {}) {
+  const target = unnormalizeUrl(url)
+  // El grupo se decide antes de navegar: la vista tiene que montarse con
+  // el perfil/partición de ese grupo, no cargar primero y aislar después.
+  const groupId =
+    options.groupId ||
+    resolveGroupIdForUrl(
+      target,
+      settings$.serviceGroups.get(),
+      isWeb ? tabs$.currentTab()?.groupId : ui$.activeGroupId.get(),
+    )
   if (isWeb) {
     const webview = ui$.webview.get()
     webview?.executeJavaScript?.('NouTube.pause()')
     if (options.newTab) {
-      tabs$.openTab(unnormalizeUrl(url))
+      tabs$.openTab(target, groupId)
     } else {
-      tabs$.updateTabUrl(unnormalizeUrl(url))
+      tabs$.updateTabUrl(target, undefined, groupId)
     }
     return
   }
+  if (groupId !== ui$.activeGroupId.get()) {
+    warnIfGroupIsolationUnsupported(groupId)
+  }
+  ui$.activeGroupId.set(groupId)
 
   const webview = ui$.webview.get()
   // In the split watch view the player is its own webview, so a page opened
@@ -145,7 +167,7 @@ export function updateUrl(url: string, options: { newTab?: boolean } = {}) {
     webview?.executeJavaScript('NouTube.pause()')
   }
   ui$.url.set('')
-  ui$.url.set(unnormalizeUrl(url))
+  ui$.url.set(target)
 }
 
 export const onClearData$ = event()

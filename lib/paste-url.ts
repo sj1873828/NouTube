@@ -22,7 +22,7 @@ export function getPastedUrl(text: string) {
     return value
   }
   const fixed = fixSharingUrl(value)
-  return isSupportedUrl(fixed, [], settings$.customServices.get()) ? fixed : ''
+  return isSupportedUrl(fixed, [], settings$.serviceGroups.get()) ? fixed : ''
 }
 
 /* Returns whether the clipboard held a URL we handle. */

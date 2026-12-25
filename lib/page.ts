@@ -35,7 +35,7 @@ export function getThumbnail(url: string) {
 export function openSharedUrl(url: string, options: { newTab?: boolean } = {}) {
   try {
     const fixed = fixSharingUrl(url)
-    if (isSupportedUrl(fixed, [], settings$.customServices.get())) {
+    if (isSupportedUrl(fixed, [], settings$.serviceGroups.get())) {
       updateUrl(expandShortUrl(normalizeSupportedUrl(fixed)), options)
     }
   } catch (error) {
@@ -49,5 +49,9 @@ export const setPageUrl = debounce(async function (url: string) {
   }
   ui$.pageUrl.set(url)
   const { host } = new URL(url)
-  settings$.home.set(host === 'music.youtube.com' ? 'yt-music' : 'yt')
+  if (host === 'music.youtube.com') {
+    settings$.home.set('yt-music')
+  } else if (host === 'youtube.com' || host.endsWith('.youtube.com')) {
+    settings$.home.set('yt')
+  }
 }, 300)

@@ -1,10 +1,10 @@
-import { isCustomServiceHost, type CustomService } from './custom-services'
+import { isCustomServiceHost, type CustomService, type ServiceGroup } from './custom-services'
 
 const SUPPORTED_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be'])
 
-// extraHosts: dominios raíz de los servicios propios de Ángel (twitch.tv…).
+// extraHosts: dominios raíz de los grupos propios de Ángel (twitch.tv…).
 // Solo ese dominio y sus subdominios navegan dentro; el resto se abre fuera.
-export function isSupportedUrl(value: string, extraHosts: string[] = [], services?: CustomService[]) {
+export function isSupportedUrl(value: string, extraHosts: string[] = [], services?: Array<ServiceGroup | CustomService>) {
   try {
     const url = new URL(value.replace('noutube://', 'https://'))
     if (!['http:', 'https:'].includes(url.protocol)) return false

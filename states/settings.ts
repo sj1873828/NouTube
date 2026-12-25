@@ -4,7 +4,12 @@ import { ObservablePersistMMKV } from '@legendapp/state/persist-plugins/mmkv'
 import { isWeb } from '@/lib/utils'
 import { normalizeI18nLanguage, type SupportedI18nLanguage } from '@/lib/i18n'
 import type { DownloadPreset } from '@/lib/download-format'
-import { sanitizeCustomServices, type CustomService } from '@/lib/custom-services'
+import {
+  flattenServiceGroups,
+  sanitizeServiceGroups,
+  type CustomService,
+  type ServiceGroup,
+} from '@/lib/custom-services'
 import {
   defaultToolbarButtonOrder,
   sanitizeToolbarButtonOrder,
@@ -16,6 +21,9 @@ import {
 export interface SettingsSnapshot {
   language: SupportedI18nLanguage | null
   home: 'yt' | 'yt-music'
+  serviceGroups: ServiceGroup[]
+  // Lista plana derivada de los grupos visibles, para clientes antiguos
+  // que aún no conocen los grupos (sincronización WebDAV incluida).
   customServices: CustomService[]
 
   autoHideHeader: boolean
@@ -124,7 +132,8 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
     return data
   }
   data.language = normalizeI18nLanguage(data.language)
-  data.customServices = sanitizeCustomServices(data.customServices)
+  data.serviceGroups = sanitizeServiceGroups(data.serviceGroups, data.customServices)
+  data.customServices = flattenServiceGroups(data.serviceGroups)
   if (typeof data.forceLandscape !== 'boolean') {
     data.forceLandscape = false
   }
@@ -260,90 +269,94 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
   return data
 }
 
-export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings$.get()): SettingsSnapshot => ({
-  language: normalizeI18nLanguage(value?.language),
-  home: value?.home === 'yt-music' ? 'yt-music' : 'yt',
-  customServices: sanitizeCustomServices(value?.customServices),
+export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings$.get()): SettingsSnapshot => {
+  const serviceGroups = sanitizeServiceGroups(value?.serviceGroups, value?.customServices)
+  return {
+    language: normalizeI18nLanguage(value?.language),
+    home: value?.home === 'yt-music' ? 'yt-music' : 'yt',
+    serviceGroups,
+    customServices: flattenServiceGroups(serviceGroups),
 
-  autoHideHeader: Boolean(value?.autoHideHeader),
-  autoHideSidebar: Boolean(value?.autoHideSidebar),
-  doubleTapToToggleHeader: Boolean(value?.doubleTapToToggleHeader),
-  translateComments: Boolean(value?.translateComments),
-  translationTargetLanguage:
-    typeof value?.translationTargetLanguage === 'string' && value.translationTargetLanguage.trim()
-      ? value.translationTargetLanguage
-      : null,
-  hideToolbarWhenScrolled: Boolean(value?.hideToolbarWhenScrolled),
-  headerPosition: value?.headerPosition === 'bottom' ? 'bottom' : 'top',
-  feedsEnabled: typeof value?.feedsEnabled === 'boolean' ? value.feedsEnabled : true,
-  feedNotificationsEnabled: Boolean(value?.feedNotificationsEnabled),
-  feedPosts: Boolean(value?.feedPosts),
-  hideShorts: typeof value?.hideShorts === 'boolean' ? value.hideShorts : true,
-  hideShortsInNavbar: Boolean(value?.hideShortsInNavbar),
-  hideMixPlaylist: Boolean(value?.hideMixPlaylist),
-  keepHistory: typeof value?.keepHistory === 'boolean' ? value.keepHistory : true,
-  replaceWatchNavigation: Boolean(value?.replaceWatchNavigation),
-  forceLandscape: value?.forceLandscape === true,
-  miniPlayer: typeof value?.miniPlayer === 'boolean' ? value.miniPlayer : false,
-  miniPlayerPosition: getMiniPlayerPosition(value),
-  pictureInPicture: Boolean(value?.pictureInPicture),
-  preferH264: Boolean(value?.preferH264),
-  clickbaitThumbnail: ['hq1', 'hq2', 'hq3'].includes(value?.clickbaitThumbnail || '')
-    ? (value?.clickbaitThumbnail as SettingsSnapshot['clickbaitThumbnail'])
-    : 'default',
-  playbackRate: typeof value?.playbackRate === 'number' ? value.playbackRate : 1,
-  playbackQuality: typeof value?.playbackQuality === 'string' ? value.playbackQuality : 'auto',
-  disableAutoplay: typeof value?.disableAutoplay === 'boolean' ? value.disableAutoplay : false,
-  restoreOnStart: typeof value?.restoreOnStart === 'boolean' ? value.restoreOnStart : false,
-  openQueueOnLaunch: typeof value?.openQueueOnLaunch === 'boolean' ? value.openQueueOnLaunch : false,
-  pullToRefreshEnabled: typeof value?.pullToRefreshEnabled === 'boolean' ? value.pullToRefreshEnabled : true,
-  sponsorBlock: typeof value?.sponsorBlock === 'boolean' ? value.sponsorBlock : true,
-  blockAds: typeof value?.blockAds === 'boolean' ? value.blockAds : true,
-  discordPresence: Boolean(value?.discordPresence),
-  showDislikes: Boolean(value?.showDislikes),
-  showOriginalVideoTitle: Boolean(value?.showOriginalVideoTitle),
-  useSystemCaptionStyle: Boolean(value?.useSystemCaptionStyle),
-  showBackButtonInHeader: Boolean(value?.showBackButtonInHeader),
-  showForwardButtonInHeader: Boolean(value?.showForwardButtonInHeader),
-  showHomeButtonInHeader: Boolean(value?.showHomeButtonInHeader),
-  showHistoryButtonInHeader: Boolean(value?.showHistoryButtonInHeader),
-  showReloadButtonInHeader: Boolean(value?.showReloadButtonInHeader),
-  showPlaybackSpeedControl: Boolean(value?.showPlaybackSpeedControl),
-  showPlaybackQualityControl: Boolean(value?.showPlaybackQualityControl),
-  showSleepTimerButtonInHeader: Boolean(value?.showSleepTimerButtonInHeader),
-  showLibraryButtonInHeader:
-    typeof value?.showLibraryButtonInHeader === 'boolean' ? value.showLibraryButtonInHeader : true,
-  showStarButtonInHeader: typeof value?.showStarButtonInHeader === 'boolean' ? value.showStarButtonInHeader : true,
-  showQueueButtonInHeader: typeof value?.showQueueButtonInHeader === 'boolean' ? value.showQueueButtonInHeader : true,
-  showScriptsButtonInHeader:
-    typeof value?.showScriptsButtonInHeader === 'boolean' ? value.showScriptsButtonInHeader : true,
-  loopVideo: Boolean(value?.loopVideo),
-  showLoopButtonInHeader: Boolean(value?.showLoopButtonInHeader),
-  showDownloadButtonInHeader:
-    typeof value?.showDownloadButtonInHeader === 'boolean' ? value.showDownloadButtonInHeader : true,
-  toolbarButtonOrder: sanitizeToolbarButtonOrder(value?.toolbarButtonOrder),
-  toolbarMenuButtons: sanitizeToolbarMenuButtons(value?.toolbarMenuButtons),
-  showMediaNotificationPrevButton:
-    typeof value?.showMediaNotificationPrevButton === 'boolean' ? value.showMediaNotificationPrevButton : true,
-  showMediaNotificationNextButton:
-    typeof value?.showMediaNotificationNextButton === 'boolean' ? value.showMediaNotificationNextButton : true,
-  showMediaNotificationRewindButton:
-    typeof value?.showMediaNotificationRewindButton === 'boolean' ? value.showMediaNotificationRewindButton : true,
-  showMediaNotificationForwardButton:
-    typeof value?.showMediaNotificationForwardButton === 'boolean' ? value.showMediaNotificationForwardButton : true,
-  showMediaNotificationSpeedButton: Boolean(value?.showMediaNotificationSpeedButton),
-  showMediaNotificationCloseButton: Boolean(value?.showMediaNotificationCloseButton),
-  userAgent: typeof value?.userAgent === 'string' ? value.userAgent : '',
-  desktopMode: Boolean(value?.desktopMode),
-  desktopModeYT: Boolean(value?.desktopModeYT),
-  defaultZoom: typeof value?.defaultZoom === 'number' ? value.defaultZoom : 100,
-  theme: value?.theme === 'dark' || value?.theme === 'light' ? value.theme : null,
-  dynamicColor: typeof value?.dynamicColor === 'boolean' ? value.dynamicColor : true,
-  proxyEnabled: Boolean(value?.proxyEnabled),
-  proxyType: value?.proxyType === 'socks' ? 'socks' : 'http',
-  proxyHost: typeof value?.proxyHost === 'string' ? value.proxyHost : '',
-  proxyPort: typeof value?.proxyPort === 'string' ? value.proxyPort : '',
-})
+    autoHideHeader: Boolean(value?.autoHideHeader),
+    autoHideSidebar: Boolean(value?.autoHideSidebar),
+    doubleTapToToggleHeader: Boolean(value?.doubleTapToToggleHeader),
+    translateComments: Boolean(value?.translateComments),
+    translationTargetLanguage:
+      typeof value?.translationTargetLanguage === 'string' && value.translationTargetLanguage.trim()
+        ? value.translationTargetLanguage
+        : null,
+    hideToolbarWhenScrolled: Boolean(value?.hideToolbarWhenScrolled),
+    headerPosition: value?.headerPosition === 'bottom' ? 'bottom' : 'top',
+    feedsEnabled: typeof value?.feedsEnabled === 'boolean' ? value.feedsEnabled : true,
+    feedNotificationsEnabled: Boolean(value?.feedNotificationsEnabled),
+    feedPosts: Boolean(value?.feedPosts),
+    hideShorts: typeof value?.hideShorts === 'boolean' ? value.hideShorts : true,
+    hideShortsInNavbar: Boolean(value?.hideShortsInNavbar),
+    hideMixPlaylist: Boolean(value?.hideMixPlaylist),
+    keepHistory: typeof value?.keepHistory === 'boolean' ? value.keepHistory : true,
+    replaceWatchNavigation: Boolean(value?.replaceWatchNavigation),
+    forceLandscape: value?.forceLandscape === true,
+    miniPlayer: typeof value?.miniPlayer === 'boolean' ? value.miniPlayer : false,
+    miniPlayerPosition: getMiniPlayerPosition(value),
+    pictureInPicture: Boolean(value?.pictureInPicture),
+    preferH264: Boolean(value?.preferH264),
+    clickbaitThumbnail: ['hq1', 'hq2', 'hq3'].includes(value?.clickbaitThumbnail || '')
+      ? (value?.clickbaitThumbnail as SettingsSnapshot['clickbaitThumbnail'])
+      : 'default',
+    playbackRate: typeof value?.playbackRate === 'number' ? value.playbackRate : 1,
+    playbackQuality: typeof value?.playbackQuality === 'string' ? value.playbackQuality : 'auto',
+    disableAutoplay: typeof value?.disableAutoplay === 'boolean' ? value.disableAutoplay : false,
+    restoreOnStart: typeof value?.restoreOnStart === 'boolean' ? value.restoreOnStart : false,
+    openQueueOnLaunch: typeof value?.openQueueOnLaunch === 'boolean' ? value.openQueueOnLaunch : false,
+    pullToRefreshEnabled: typeof value?.pullToRefreshEnabled === 'boolean' ? value.pullToRefreshEnabled : true,
+    sponsorBlock: typeof value?.sponsorBlock === 'boolean' ? value.sponsorBlock : true,
+    blockAds: typeof value?.blockAds === 'boolean' ? value.blockAds : true,
+    discordPresence: Boolean(value?.discordPresence),
+    showDislikes: Boolean(value?.showDislikes),
+    showOriginalVideoTitle: Boolean(value?.showOriginalVideoTitle),
+    useSystemCaptionStyle: Boolean(value?.useSystemCaptionStyle),
+    showBackButtonInHeader: Boolean(value?.showBackButtonInHeader),
+    showForwardButtonInHeader: Boolean(value?.showForwardButtonInHeader),
+    showHomeButtonInHeader: Boolean(value?.showHomeButtonInHeader),
+    showHistoryButtonInHeader: Boolean(value?.showHistoryButtonInHeader),
+    showReloadButtonInHeader: Boolean(value?.showReloadButtonInHeader),
+    showPlaybackSpeedControl: Boolean(value?.showPlaybackSpeedControl),
+    showPlaybackQualityControl: Boolean(value?.showPlaybackQualityControl),
+    showSleepTimerButtonInHeader: Boolean(value?.showSleepTimerButtonInHeader),
+    showLibraryButtonInHeader:
+      typeof value?.showLibraryButtonInHeader === 'boolean' ? value.showLibraryButtonInHeader : true,
+    showStarButtonInHeader: typeof value?.showStarButtonInHeader === 'boolean' ? value.showStarButtonInHeader : true,
+    showQueueButtonInHeader: typeof value?.showQueueButtonInHeader === 'boolean' ? value.showQueueButtonInHeader : true,
+    showScriptsButtonInHeader:
+      typeof value?.showScriptsButtonInHeader === 'boolean' ? value.showScriptsButtonInHeader : true,
+    loopVideo: Boolean(value?.loopVideo),
+    showLoopButtonInHeader: Boolean(value?.showLoopButtonInHeader),
+    showDownloadButtonInHeader:
+      typeof value?.showDownloadButtonInHeader === 'boolean' ? value.showDownloadButtonInHeader : true,
+    toolbarButtonOrder: sanitizeToolbarButtonOrder(value?.toolbarButtonOrder),
+    toolbarMenuButtons: sanitizeToolbarMenuButtons(value?.toolbarMenuButtons),
+    showMediaNotificationPrevButton:
+      typeof value?.showMediaNotificationPrevButton === 'boolean' ? value.showMediaNotificationPrevButton : true,
+    showMediaNotificationNextButton:
+      typeof value?.showMediaNotificationNextButton === 'boolean' ? value.showMediaNotificationNextButton : true,
+    showMediaNotificationRewindButton:
+      typeof value?.showMediaNotificationRewindButton === 'boolean' ? value.showMediaNotificationRewindButton : true,
+    showMediaNotificationForwardButton:
+      typeof value?.showMediaNotificationForwardButton === 'boolean' ? value.showMediaNotificationForwardButton : true,
+    showMediaNotificationSpeedButton: Boolean(value?.showMediaNotificationSpeedButton),
+    showMediaNotificationCloseButton: Boolean(value?.showMediaNotificationCloseButton),
+    userAgent: typeof value?.userAgent === 'string' ? value.userAgent : '',
+    desktopMode: Boolean(value?.desktopMode),
+    desktopModeYT: Boolean(value?.desktopModeYT),
+    defaultZoom: typeof value?.defaultZoom === 'number' ? value.defaultZoom : 100,
+    theme: value?.theme === 'dark' || value?.theme === 'light' ? value.theme : null,
+    dynamicColor: typeof value?.dynamicColor === 'boolean' ? value.dynamicColor : true,
+    proxyEnabled: Boolean(value?.proxyEnabled),
+    proxyType: value?.proxyType === 'socks' ? 'socks' : 'http',
+    proxyHost: typeof value?.proxyHost === 'string' ? value.proxyHost : '',
+    proxyPort: typeof value?.proxyPort === 'string' ? value.proxyPort : '',
+  }
+}
 
 export const settings$ = observable<Store>({
   language: null,
@@ -351,6 +364,7 @@ export const settings$ = observable<Store>({
     settings$.language.set(normalizeI18nLanguage(language))
   },
   home: 'yt',
+  serviceGroups: [],
   customServices: [],
   isYTMusic: (): boolean => settings$.home.get() === 'yt-music',
 

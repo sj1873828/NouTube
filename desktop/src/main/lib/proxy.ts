@@ -1,5 +1,6 @@
 import { session } from 'electron'
 import { startProxyRelay } from './proxy-relay'
+import { getServiceGroupPartitions } from './custom-services'
 
 export interface ProxyConfig {
   enabled?: boolean
@@ -31,10 +32,14 @@ function buildProxyUrl(config: ProxyConfig): string | null {
 
 // Both the YouTube webview (and login window) and any main-process `net.fetch`
 // go through these two sessions, so applying the proxy to both routes all app
-// traffic — browsing plus RSS feeds — through it.
-const PROXIED_PARTITIONS = ['persist:webview', ''] as const
+// traffic — browsing plus RSS feeds — through it. Cada grupo propio tiene su
+// partición aislada, que también pasa por el proxy. Autor: Ángel
+const proxiedPartitions = () => ['persist:webview', '', ...getServiceGroupPartitions()]
+
+let lastConfig: ProxyConfig = {}
 
 export async function applyProxy(config: ProxyConfig): Promise<void> {
+  lastConfig = config
   const version = ++revision
   const directUrl = buildProxyUrl(config)
   let nextRelay: typeof relay
@@ -55,7 +60,7 @@ export async function applyProxy(config: ProxyConfig): Promise<void> {
   relay = nextRelay
   currentProxyUrl = nextRelay?.url || directUrl
   await Promise.all(
-    PROXIED_PARTITIONS.map((partition) => {
+    proxiedPartitions().map((partition) => {
       const ses = partition ? session.fromPartition(partition) : session.defaultSession
       return currentProxyUrl
         ? ses.setProxy({ proxyRules: currentProxyUrl, proxyBypassRules: '<local>' })
@@ -63,4 +68,11 @@ export async function applyProxy(config: ProxyConfig): Promise<void> {
     }),
   )
   previousRelay?.close()
+}
+
+/** Reaplica el proxy vigente cuando aparecen particiones de grupo nuevas. */
+export async function refreshProxyPartitions(): Promise<void> {
+  if (currentProxyUrl || lastConfig.enabled) {
+    await applyProxy(lastConfig)
+  }
 }

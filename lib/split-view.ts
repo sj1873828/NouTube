@@ -268,8 +268,13 @@ export function setSplitPageUrl(view: 'browse' | 'player', url: string) {
     ui$.browsePageUrl.set(url)
     let ytMusic = false
     try {
-      ytMusic = new URL(url).host === 'music.youtube.com'
-      settings$.home.set(ytMusic ? 'yt-music' : 'yt')
+      const host = new URL(url).host
+      ytMusic = host === 'music.youtube.com'
+      if (ytMusic) {
+        settings$.home.set('yt-music')
+      } else if (host === 'youtube.com' || host.endsWith('.youtube.com')) {
+        settings$.home.set('yt')
+      }
     } catch {}
     // YouTube Music is a player in its own right, and the split runs on one
     // player and one media session. A video left loaded here would float over

@@ -54,6 +54,11 @@ declare class NouTubeViewModule extends NativeModule {
   isSystemDesktopMode(): boolean
   /* Android only: the Chromium major version of the system WebView. */
   getWebViewChromeVersion?(): number | null
+  /* Android only: ¿soporta el WebView perfiles múltiples (MULTI_PROFILE)
+   * para aislar caché/cookies/sesión por grupo? */
+  isMultiProfileSupported?(): boolean
+  /* Android only: borra el perfil de un grupo eliminado. */
+  deleteWebViewProfile?(profileName: string): boolean
   translateText(text: string, targetLanguage: string): Promise<{ text: string; sourceLanguage?: string }>
   getTranslationSupportedLanguages(): string[]
   /* Opens the Discord login and resolves once it is closed. */

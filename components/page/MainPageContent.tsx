@@ -23,7 +23,15 @@ import { PageLoadError } from './PageLoadError'
 import { ObservableHint } from '@legendapp/state'
 import { mainClient } from '@/lib/main-client'
 import { loadWebDav, syncWebDav } from '@/lib/webdav-sync'
-import { customServiceHosts } from '@/lib/custom-services'
+import {
+  customServiceHosts,
+  groupHosts,
+  groupPartition,
+  groupProfileName,
+  resolveGroupIdForUrl,
+  serviceGroupHostsJson,
+  YOUTUBE_GROUP_ID,
+} from '@/lib/custom-services'
 import { taskbarControls } from '@/lib/taskbar-controls'
 import { onDownloadProgress } from '@/lib/download-progress'
 import { describeDownloadError } from '@/lib/download-error'
@@ -47,6 +55,7 @@ import { PlayerFrame } from './PlayerFrame'
 import { GoogleLoginNotice } from './GoogleLoginNotice'
 import {
   closePlayer,
+  hidePlayer,
   isSplitWatchEnabled,
   isWatchUrl,
   openInPlayer,
@@ -185,13 +194,14 @@ const getContentSettingsSnapshot = () => {
 
 const DesktopTabView: React.FC<{
   tab: Tab
+  groupId: string
   index: number
   isActive: boolean
   contentJs: string
   userAgent: string
   onMessage: (type: string, data: any) => void
   buildPrelude: () => string
-}> = ({ tab, index, isActive, contentJs, userAgent, onMessage, buildPrelude }) => {
+}> = ({ tab, groupId, index, isActive, contentJs, userAgent, onMessage, buildPrelude }) => {
   const webviewRef = useRef<WebviewTag>(null)
   const readyRef = useRef(false)
   const initialUrlRef = useRef(tab.pageUrl || tab.url)
@@ -353,6 +363,16 @@ const DesktopTabView: React.FC<{
       onNavigate(e)
       taskbarControls.setTabUrl(tab.id, e.url)
     }
+    // Un enlace a otro grupo (o a YouTube) no navega en esta partición:
+    // la pestaña cambia de grupo y se remonta con su partición aislada.
+    // Los dominios ajenos (login de Google de un servicio…) se quedan.
+    const onWillNavigate = (e: { url: string; preventDefault: () => void }) => {
+      const targetGroupId = resolveGroupIdForUrl(e.url, settings$.serviceGroups.get(), groupId)
+      if (targetGroupId !== groupId) {
+        e.preventDefault()
+        tabs$.updateTabUrl(e.url, index, targetGroupId)
+      }
+    }
     const onIpcMessage = (e: { channel: string; args: any[] }) => {
       // Play and pause flush this right away, so it is enough to track the
       // state; the webview's media-paused also fires for feed previews.
@@ -375,6 +395,7 @@ const DesktopTabView: React.FC<{
     webview.addEventListener('did-finish-load', onStopLoading)
     webview.addEventListener('did-fail-load', onStopLoading)
     webview.addEventListener('did-fail-provisional-load', onStopLoading)
+    webview.addEventListener('will-navigate', onWillNavigate as never)
     webview.addEventListener('did-navigate', onDidNavigate)
     webview.addEventListener('did-navigate-in-page', onDidNavigateInPage)
     webview.addEventListener('ipc-message', onIpcMessage)
@@ -388,6 +409,7 @@ const DesktopTabView: React.FC<{
       webview.removeEventListener('did-finish-load', onStopLoading)
       webview.removeEventListener('did-fail-load', onStopLoading)
       webview.removeEventListener('did-fail-provisional-load', onStopLoading)
+      webview.removeEventListener('will-navigate', onWillNavigate as never)
       webview.removeEventListener('did-navigate', onDidNavigate)
       webview.removeEventListener('did-navigate-in-page', onDidNavigateInPage)
       webview.removeEventListener('ipc-message', onIpcMessage)
@@ -407,6 +429,7 @@ const DesktopTabView: React.FC<{
     syncSettingsToWebview,
     syncUserStylesToWebview,
     tab.id,
+    groupId,
     toggleShorts,
   ])
 
@@ -447,7 +470,7 @@ const DesktopTabView: React.FC<{
         style={{ flex: 1 }}
         src={initialUrlRef.current}
         useragent={userAgent}
-        partition="persist:webview"
+        partition={groupPartition(groupId)}
         allowpopups="true"
       />
     </View>
@@ -493,8 +516,10 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
   const pullToRefreshEnabled = useValue(settings$.pullToRefreshEnabled)
   const defaultZoom = useValue(settings$.defaultZoom)
   const customUserAgent = useValue(settings$.userAgent)
-  const customServices = useValue(settings$.customServices)
-  const allowedHosts = customServiceHosts(customServices)
+  const serviceGroups = useValue(settings$.serviceGroups)
+  const allowedHosts = customServiceHosts(serviceGroups)
+  const groupHostsJson = serviceGroupHostsJson(serviceGroups)
+  const activeGroupId = useValue(ui$.activeGroupId)
   // Seeded before the first render reads it, so a start on an external display
   // mounts the webview with the desktop user agent instead of loading the
   // mobile site and reloading right after.
@@ -562,10 +587,24 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
 
   useEffect(() => {
     if (isWeb) {
-      void mainClient.setCustomServiceHosts?.(allowedHosts)?.catch?.(() => undefined)
+      void mainClient
+        .setServiceGroups?.(serviceGroups.map((group) => ({ id: group.id, hosts: groupHosts(group) })))
+        ?.catch?.(() => undefined)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allowedHosts.join(',')])
+  }, [groupHostsJson])
+
+  // Pestañas guardadas antes de los grupos: se les asigna el grupo de su
+  // URL para que nazcan ya en su partición aislada.
+  useEffect(() => {
+    if (!isWeb) return
+    tabs.forEach((tab, index) => {
+      if (!tab.groupId) {
+        tabs$.tabs[index]?.groupId.set(resolveGroupIdForUrl(tab.pageUrl || tab.url, serviceGroups))
+      }
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tabs.map((tab) => `${tab.id}:${tab.groupId || ''}`).join(',')])
 
   useEffect(() => {
     if (isWeb) {
@@ -748,6 +787,18 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
               x: Number(data.x) || 16,
               y: Number(data.y) || 96,
             })
+          }
+          break
+        case 'group-profile-failed':
+          showToast(
+            'Aviso: no se pudo aplicar el perfil aislado de este grupo en Android; comparte caché, cookies y sesión con YouTube.',
+          )
+          break
+        case 'open-group-url':
+          // Enlace a otro grupo desde la vista nativa: cambiar de grupo
+          // (perfil) antes de cargar, para no mezclar sesiones.
+          if (typeof data?.url === 'string' && typeof data?.groupId === 'string') {
+            updateUrl(data.url, { groupId: data.groupId })
           }
           break
         case 'open-watch':
@@ -949,8 +1000,36 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
     }
   }, [nativeRef])
 
+  // Grupo con el que está montada la vista de navegación. Al cambiar de
+  // grupo la vista se remonta con otro perfil; la URL pendiente la carga
+  // el efecto de abajo una vez montada, nunca la vista anterior.
+  const mountedGroupRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (isWeb) return
+    const firstMount = mountedGroupRef.current === null
+    mountedGroupRef.current = activeGroupId
+    setBrowseWebview(nativeRef.current)
+    if (firstMount) return
+    const url = ui$.url.get()
+    if (!url) return
+    if (isSplitWatchEnabled() && isWatchUrl(url)) {
+      nativeRef.current?.loadUrl('https://m.youtube.com/')
+      openInPlayer(url)
+      return
+    }
+    if (isSplitWatchEnabled()) {
+      hidePlayer()
+    }
+    nativeRef.current?.loadUrl(watchLoadUrl(url))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeGroupId])
+
   useObserveEffect(ui$.url, ({ value }) => {
     if (isWeb || !value) {
+      return
+    }
+    if (mountedGroupRef.current !== null && mountedGroupRef.current !== ui$.activeGroupId.get()) {
+      // Cambio de grupo en curso: carga la vista nueva al montarse.
       return
     }
     if (skipFirstUrlObserve.current) {
@@ -1013,7 +1092,7 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
       )
     }
     syncBrowseMute()
-  }, [playerUrl])
+  }, [playerUrl, activeGroupId])
 
   useEffect(() => {
     syncForegroundWebview()
@@ -1239,6 +1318,9 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
           flex: 1,
         }}
         useragent={userAgent}
+        profileName=""
+        groupId={YOUTUBE_GROUP_ID}
+        groupHostsJson={groupHostsJson}
         allowedHosts={allowedHosts}
         pullToRefreshEnabled={false}
         textZoom={defaultZoom}
@@ -1265,8 +1347,9 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
           <View className="relative flex-1 min-h-0">
             {(blocklistSynced ? tabs : []).map((tab, index) => (
               <DesktopTabView
-                key={tab.id}
+                key={`${tab.id}:${tab.groupId || resolveGroupIdForUrl(tab.pageUrl || tab.url, serviceGroups)}`}
                 tab={tab}
+                groupId={tab.groupId || resolveGroupIdForUrl(tab.pageUrl || tab.url, serviceGroups)}
                 index={index}
                 isActive={index === activeTabIndex}
                 contentJs={contentJs}
@@ -1281,11 +1364,15 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
             <GoogleLoginNotice url={splitWatchView ? browsePageUrl : currentPageUrl} />
             <View style={{ flex: 1 }} pointerEvents={playerFull ? 'none' : 'auto'}>
               <NouTubeView
+                key={activeGroupId}
                 ref={nativeRef}
                 style={{
                   flex: 1,
                 }}
                 useragent={userAgent}
+                profileName={groupProfileName(activeGroupId)}
+                groupId={activeGroupId}
+                groupHostsJson={groupHostsJson}
                 allowedHosts={allowedHosts}
                 pullToRefreshEnabled={pullToRefreshEnabled}
                 textZoom={defaultZoom}

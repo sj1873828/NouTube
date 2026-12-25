@@ -97,9 +97,11 @@ const counts = (data: any): Omit<SyncResult, 'mode' | 'serverExportedAt'> => ({
   bookmarks: Array.isArray(data?.bookmarks) ? data.bookmarks.length : 0,
   folders: Array.isArray(data?.folders) ? data.folders.length : 0,
   feeds: Array.isArray(data?.feeds) ? data.feeds.length : 0,
-  services: Array.isArray(data?.settingsBackup?.settings?.customServices)
-    ? data.settingsBackup.settings.customServices.length
-    : 0,
+  services: Array.isArray(data?.settingsBackup?.settings?.serviceGroups)
+    ? data.settingsBackup.settings.serviceGroups.length
+    : Array.isArray(data?.settingsBackup?.settings?.customServices)
+      ? data.settingsBackup.settings.customServices.length
+      : 0,
 })
 
 const localIsEmpty = () =>

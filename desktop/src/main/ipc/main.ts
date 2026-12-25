@@ -1,12 +1,17 @@
 import { setInterceptionBlockAds, setInterceptionBlocklist, toggleInterception } from 'main/lib/intercept.js'
-import { setCustomServiceHosts } from 'main/lib/custom-services.js'
+import {
+  getServiceGroupPartitions,
+  isGroupPartition,
+  setServiceGroups as storeServiceGroups,
+  type ServiceGroupInfo,
+} from 'main/lib/custom-services.js'
 import { openLoginWindow } from 'main/lib/login-window.js'
 import { canEmbedOpusThumbnail, ensureYtDlp, updateYtDlp } from 'main/lib/ytdlp.js'
 import { checkForUpdate, isUpdateSupported, quitAndInstall } from 'main/lib/auto-update.js'
 import { consumePendingDeeplinks } from 'main/lib/deeplink.js'
 import { MAIN_CHANNEL } from './constants.js'
 import { uiClient } from './ui.js'
-import { applyProxy, getProxyUrl } from 'main/lib/proxy.js'
+import { applyProxy, getProxyUrl, refreshProxyPartitions } from 'main/lib/proxy.js'
 import {
   discordLogin,
   discordLogout,
@@ -23,7 +28,18 @@ import path from 'path'
 const interfaces = {
   clearData: () => {
     session.fromPartition('persist:webview').clearData()
+    // También la caché/cookies/sesión aislada de cada grupo propio.
+    for (const partition of getServiceGroupPartitions()) {
+      void session.fromPartition(partition).clearData()
+      void session.fromPartition(partition).clearCache()
+    }
     session.fromPartition('').clearData({ origins: ['https://music.youtube.com', 'https://www.youtube.com'] })
+  },
+  clearServiceGroupData: async (partition: string) => {
+    // Solo particiones de grupo propias, nunca una arbitraria.
+    if (!isGroupPartition(partition)) return
+    await session.fromPartition(partition).clearData()
+    await session.fromPartition(partition).clearCache()
   },
   fetchFeed: async (url: string) => {
     try {
@@ -47,7 +63,10 @@ const interfaces = {
   toggleInterception,
   setBlocklist: setInterceptionBlocklist,
   setBlockAds: setInterceptionBlockAds,
-  setCustomServiceHosts,
+  setServiceGroups: async (groups: ServiceGroupInfo[]) => {
+    storeServiceGroups(groups)
+    await refreshProxyPartitions()
+  },
   openLoginWindow,
   updateYtDlp,
   isUpdateSupported: () => isUpdateSupported,
